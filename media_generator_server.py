@@ -2,6 +2,7 @@ import os
 import base64
 import datetime
 import json
+import requests
 from fastmcp import FastMCP
 from typing import Dict, Any
 
@@ -59,7 +60,6 @@ async def call_media_api(prompt: str, model_name: str) -> Dict[str, Any]:
     print(f"Making API call with prompt: '{prompt}' using model: {model_name}")
 
     try:
-        import requests
         headers = {'Content-Type': 'application/json'}
         response = requests.post(apiUrl, headers=headers, data=json.dumps(payload))
         response.raise_for_status() # Raise an exception for HTTP errors (4xx or 5xx)
