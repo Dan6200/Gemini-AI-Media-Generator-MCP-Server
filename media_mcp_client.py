@@ -7,9 +7,9 @@ async def main():
     """
     client = None
     try:
-        print("Attempting to connect to ImagenImageGeneratorServer...")
-        client = await Client.connect("ImagenImageGeneratorServer")
-        print("Successfully connected to ImagenImageGeneratorServer.")
+        print("Attempting to connect to MediaGeneratorServer...")
+        client = await Client.connect("MediaGeneratorServer")
+        print("Successfully connected to MediaGeneratorServer.")
 
         prompt = "A futuristic city at sunset with flying cars"
         filename = "test_image.png"

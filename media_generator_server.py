@@ -48,13 +48,8 @@ async def call_media_api(prompt: str, model_name: str) -> Dict[str, Any]:
         return {"error": f"Unsupported model name: {model_name}"}
 
     payload = {
-        "contents": [
-            {
-                "parts": [
-                    {"text": prompt}
-                ]
-            }
-        ]
+        "instances": {"prompt": prompt},
+        "parameters": {"sampleCount": 1} # Requesting one image
     }
 
     print(f"Making API call with prompt: '{prompt}' using model: {model_name}")
@@ -88,7 +83,7 @@ async def call_media_api(prompt: str, model_name: str) -> Dict[str, Any]:
 
 
 @mcp.tool()
-async def generate_and_save_image(prompt: str, filename: str = None, model_name: str = "imagen-4") -> str:
+async def generate_and_save_image(prompt: str, filename: str|None = None, model_name: str = "imagen-4") -> str:
     """
     Generates an image using a generic model and saves it to the filesystem.
 
@@ -119,13 +114,9 @@ async def generate_and_save_image(prompt: str, filename: str = None, model_name:
         print(f"Attempting to generate image for prompt: '{prompt}' using model: {model_name}")
         media_response = await call_media_api(prompt, model_name)
 
-        if "candidates" in media_response and len(media_response["candidates"]) > 0:
-            # Assuming the response contains text that can be converted to an image or a direct image
-            # For now, let's assume it's a text response and we'll just save a placeholder or log it.
-            # In a real scenario, you'd parse the image data from the response.
-            response_text = media_response["candidates"][0]["content"]["parts"][0]["text"]
-            if "bytesBase64Encoded" in response_text: # This is a placeholder for actual image data
-                base64_image = response_text.split("bytesBase64Encoded\": \"")[1].split("\"")[0]
+        if "predictions" in media_response and len(media_response["predictions"]) > 0:
+            base64_image = media_response["predictions"][0].get("bytesBase64Encoded")
+            if base64_image:
                 image_data = base64.b64decode(base64_image)
                 with open(file_path, "wb") as f:
                     f.write(image_data)
@@ -133,9 +124,7 @@ async def generate_and_save_image(prompt: str, filename: str = None, model_name:
                 print(f"Image saved successfully to: {absolute_path}")
                 return f"Image generated and saved to: {absolute_path}"
             else:
-                # If no image data, just return the text response or log it.
-                print(f"Received text response: {response_text}")
-                return f"Image generation requested, but received text response: {response_text}. No image saved."
+                return "Error: No base64 image data found in the API response."
         elif "error" in media_response:
             return f"Error from media API: {media_response['error']}"
         else:
