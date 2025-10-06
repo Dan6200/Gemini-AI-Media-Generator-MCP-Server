@@ -48,20 +48,26 @@ async def generate_image(client, prompt, filepath, model_name='imagen-4', aspect
         return None
 
 async def generate_images_from_list(client, images_data, model_name='imagen-4'):
-    """Calls the generate_and_save_image tool for each entry in the provided list."""
-    for item in images_data:
-        item_model = item.get("model_name", model_name)
-        item_aspect_ratio = item.get("aspect_ratio", "1:1")
-        item_number_of_images = item.get("number_of_images", 1)
-        
-        await generate_image(
-            client, 
-            item["prompt"],
-            item["filepath"],
-            item_model,
-            item_aspect_ratio,
-            item_number_of_images
+    """Calls the generate_images_from_list tool on the server."""
+    print("Queueing 'generate_images_from_list' with a batch of images.")
+
+    tool_args = {
+        "images_data": images_data,
+        "default_model_name": model_name
+    }
+
+    try:
+        # Using exp_backoff_retry for the whole batch
+        results = await exp_backoff_retry(
+            client.call_tool,
+            "generate_images_from_list",
+            tool_args
         )
+        print(f"Server response for batch: {results}")
+        return results
+    except Exception as e:
+        print(f"Failed to generate images for batch after multiple retries: {e}")
+        return None
 
 async def main():
     """

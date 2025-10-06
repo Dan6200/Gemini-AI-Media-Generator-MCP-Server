@@ -1,7 +1,6 @@
-#!/home/darealestninja/mcp_server/.venv/bin/python3
-
 import os
 import datetime
+from typing import Any, Dict, List
 from fastmcp import FastMCP
 
 from google import genai
@@ -119,6 +118,62 @@ async def generate_and_save_image(
     except Exception as e:
         print(f"An unexpected error occurred: {e}")
         return f"An error occurred during image generation or saving: {e}"
+
+
+@media_generator_mcp_server.tool()
+async def generate_images_from_list(
+    images_data: List[Dict[str, Any]],
+    default_model_name: str = "imagen-4",
+) -> List[str]:
+    """
+    Generates multiple images from a list of prompts and saves them to the filesystem.
+
+    Args:
+        images_data (List[Dict[str, Any]]): A list of dictionaries, where each dictionary
+                                            contains the parameters for a single image generation.
+                                            Required keys: "prompt".
+                                            Optional keys: "filepath", "model_name", "aspect_ratio", "number_of_images".
+        default_model_name (str, optional): The default model to use if not specified in an item.
+                                            Defaults to "imagen-4".
+
+    Returns:
+        List[str]: A list of absolute paths to the saved image files.
+    """
+    filepaths = []
+    for item in images_data:
+        prompt = item.get("prompt")
+        if not prompt:
+            print("Skipping item due to missing 'prompt'.")
+            continue
+
+        filepath = item.get("filepath")  # Can be None
+
+        # Use item-specific model or the default, then fallback to the function's default
+        model_name = item.get("model_name", default_model_name)
+        aspect_ratio = item.get("aspect_ratio", "1:1")
+        number_of_images = item.get("number_of_images", 1)
+
+        try:
+            print(
+                f"Attempting to generate image for prompt: '{prompt}' using model: {model_name}"
+            )
+            imagepath = await call_media_api(
+                prompt,
+                filepath,
+                model_name,
+                aspect_ratio=aspect_ratio,
+                number_of_images=number_of_images,
+            )
+            filepaths.append(imagepath)
+        except Exception as e:
+            error_message = (
+                f"An error occurred during image generation for prompt: '{prompt}': {e}"
+            )
+            print(error_message)
+            filepaths.append(error_message)
+
+    return filepaths
+
 
 # --- Main execution block for running the server ---
 if __name__ == "__main__":
