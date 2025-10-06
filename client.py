@@ -1,25 +1,51 @@
 import asyncio
 import sys
 import json
+import random
 from fastmcp import Client
-from media_generator_server import media_generator_mcp_server
+from server import media_generator_mcp_server
+
+async def exp_backoff_retry(func, *args, max_retries=5, initial_delay=1, max_delay=60, **kwargs):
+    """Retries an async function with exponential backoff."""
+    delay = initial_delay
+    for i in range(max_retries):
+        try:
+            return await func(*args, **kwargs)
+        except Exception as e: # Ideally, a more specific exception for 429-like errors
+            if i == max_retries - 1:
+                print(f"Max retries reached for {func.__name__}. Giving up.")
+                raise
+
+            # Exponential backoff with jitter
+            wait = delay + random.uniform(0, delay * 0.1)
+            print(f"Attempt {i + 1}/{max_retries} failed for {func.__name__}: {e}. Retrying in {wait:.2f} seconds...")
+            await asyncio.sleep(wait)
+            delay = min(delay * 2, max_delay)
 
 
 async def generate_image(client, prompt, filepath, model_name='imagen-4', aspect_ratio='1:1', number_of_images=1):
-    """Calls the generate_and_save_image tool for a single image."""
-    print(f"Calling 'generate_and_save_image' with prompt: '{prompt}', filepath: '{filepath}', model: '{model_name}'")
+    """Calls the generate_and_save_image tool for a single image, with retry logic."""
+    print(f"Queueing 'generate_and_save_image' with prompt: '{prompt}' and filepath: '{filepath}'")
+    
+    tool_args = {
+        "prompt": prompt,
+        "filepath": filepath,
+        "model_name": model_name,
+        "aspect_ratio": aspect_ratio,
+        "number_of_images": number_of_images
+    }
+
     try:
-        tool_args = {
-            "prompt": prompt,
-            "filepath": filepath,
-            "model_name": model_name,
-            "aspect_ratio": aspect_ratio,
-            "number_of_images": number_of_images
-        }
-        result = await client.call_tool("generate_and_save_image", tool_args)
+        result = await exp_backoff_retry(
+            client.call_tool,
+            "generate_and_save_image",
+            tool_args
+        )
         print(f"Server response: {result}")
+        return result
     except Exception as e:
-        print(f"Error calling tool: {e}")
+        print(f"Failed to generate image for prompt '{prompt}' after multiple retries: {e}")
+        return None
 
 async def generate_images_from_list(client, images_data, model_name='imagen-4'):
     """Calls the generate_and_save_image tool for each entry in the provided list."""
